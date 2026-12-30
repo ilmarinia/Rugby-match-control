@@ -1,5 +1,5 @@
-const CACHE = 'rmc-shell-v3.9-public';
-const FILES = ['./','./index.html','./report.js','./style.css?v=3.9','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png','./BarlowCondensed-ExtraBold.ttf'];
+const CACHE = 'rmc-shell-v4.0-public';
+const FILES = ['./','./index.html','./report.js','./style.css?v=4.0','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png','./BarlowCondensed-ExtraBold.ttf'];
 const LOGOS = [];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async c=>{await c.addAll(FILES.map(f=>new Request(new URL(f,self.location.href),{cache:'reload'})));await Promise.all(LOGOS.map(async file=>{try{await c.add(file)}catch(_){/* logo fallback remains usable */}}))}).then(()=>self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('rmc-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

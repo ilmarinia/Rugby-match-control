@@ -380,3 +380,7 @@ h2{font-size:clamp(25px,6.1vw,32px);line-height:1;text-transform:uppercase}
 .pos-note{font-size:11px;line-height:1.35;color:#aebdcb}
 .va-pictogram svg{width:30px;height:30px}
 @media(max-width:350px){.pos-controls{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:6px}.pos-panel{padding:9px}.va-pictogram svg{width:28px;height:28px}}
+
+/* Distinct athletic silhouettes, optical size adjusted to the wider field. */
+.va-pictogram svg{width:43px;height:34px}
+@media(max-width:350px){.va-pictogram svg{width:40px;height:32px}}
