@@ -405,3 +405,8 @@ h2{font-size:clamp(25px,6.1vw,32px);line-height:1;text-transform:uppercase}
    canvas content is its real intrinsic aspect ratio, so touch coordinates
    correspond to image pixels (including the CSS border adjustment). */
 .ocr-preview canvas.fir-select,.ocr-preview .fir-crop canvas{width:100%;height:auto;max-height:none;object-fit:fill}
+
+.roster-import-entry{border-color:#baff4866;color:var(--accent);background:#baff4810}
+.roster-import-panel textarea{width:100%;min-height:110px;margin:6px 0}
+.roster-import-panel .muted{margin:8px 0}
+.roster-import-review{padding-top:10px;border-top:1px solid #ffffff22}
