@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=3.7">
+<link rel="stylesheet" href="./style.css?v=3.8">
 <title>Rugby Match Control</title>
 </head>
 <body>
@@ -31,12 +31,12 @@
 <div class="va-switchrow"><div><div class="eyebrow">MODALITÀ OPZIONALE</div><strong>Videoanalisi rapida</strong></div><button id="va-toggle" class="va-toggle" role="switch" aria-label="Videoanalisi rapida" aria-checked="false"><span class="va-toggle-label">OFF</span><span class="va-toggle-knob" aria-hidden="true"></span></button></div>
 <section id="videoanalysis" class="panel va-panel" aria-labelledby="va-heading" hidden>
   <div class="sectionheading"><div><p class="eyebrow" id="va-live-state">TAG MANUALI · PRONTO</p><h2 id="va-heading">Videoanalisi</h2></div><span class="section-index">02</span></div>
-  <p class="va-intro">Tocca la squadra sulla riga dell’evento. Nessun giocatore obbligatorio; punteggio e formazione restano invariati.</p>
+  <p class="va-intro">Tocca il colore della squadra per registrare il tag. Il centro grigio (?) registra un evento da attribuire.</p>
   <div class="line playerheading"><span class="eyebrow">EVENTO · SQUADRA</span><span id="va-count" class="eyebrow">0 TAG</span></div>
   <div class="va-columnlabels" id="va-teams"></div>
-  <div id="va-actions" class="va-actions"></div>
   <div id="va-feedback" class="va-feedback" role="status" aria-live="polite">Pronto. Seleziona un tag.</div>
-  <div class="two va-tools"><button id="va-undo" class="undo" disabled>↶ Annulla ultimo tag</button><button id="va-unknown" class="undo" aria-pressed="false">Mostra ? per incerti</button></div>
+  <div id="va-actions" class="va-actions"></div>
+  <div class="va-tools"><button id="va-undo" class="undo wide" disabled>↶ Annulla ultimo tag</button></div>
 
 </section>
 <section id="record" class="panel recording" aria-labelledby="record-heading">
@@ -362,7 +362,7 @@ if((work.videoEvents||[]).length){let syncHost=D(null,'editor');syncHost.hidden=
 function archives(){let f=$('archivefilter');f.replaceChildren();let sel=dropdown([['elite','Elite'],['cad','Cadetta']],archiveLeague);sel.onchange=()=>{archiveLeague=sel.value;archives()};f.append(sel,B(archiveEditing?'Fine':'Modifica',()=>{archiveEditing=!archiveEditing;archives()}));let list=state.archive.filter(a=>a.league===archiveLeague),counts=[0,0,0];function outcome(a){let i=a.sides.findIndex((s,j)=>club(j,a)[1]==='MOG');if(i<0)return -1;let d=score(i,a)-score(1-i,a);return d>0?0:d===0?1:2}list.forEach(a=>{let k=outcome(a);if(k>=0)counts[k]++});let stats=D(null,'archiveStats');['VITTORIE','PAREGGI','SCONFITTE'].forEach((t,i)=>{let d=D(t,'muted');d.style.background=['#258349','#626262','#bb303b'][i];d.append(E('b',counts[i]));stats.append(d)});f.append(stats);$('archivecount').textContent=list.length+' partite';$('archive').replaceChildren(...list.slice().reverse().map(a=>{let d=E('details'),sum=E('summary');sum.append(D(new Date(a.date).toLocaleDateString('it-IT'),'muted'));let row=D(null,'line');for(let i=0;i<2;i++){let t=E('b',club(i,a)[1]+' '+score(i,a));t.style.color=score(i,a)>=score(1-i,a)?'#fff':'#999';row.append(t)}row.append(D(['W','D','L'][outcome(a)]||''));sum.append(row);d.append(sum);if(archiveEditing)d.open=true;for(let i=0;i<2;i++)d.append(D(club(i,a)[0]+': '+a.sides[i].roster.map(p=>p.n+' '+p.name).join(' · '),'muted'));allEvents(a).forEach(e=>{let row=D(fmt(e.t)+' · '+eventTeam(e,a,true)+' · '+eventCode(e)+' · '+eventRowDetail(e,a),'event'+(isVideoEvent(e)?' video-row':''));if(e.reviewSubstitution&&!lineupAt(e.team,e.t,e.half,a).f.includes(e.n))row.append(E('span','Cambio da verificare','reviewbadge'));d.append(row)});d.append(B('Esporta CSV',()=>csv(a)));if((a.videoEvents||[]).length)d.append(D('Sportscode: '+(a.videoSync?'tempo file calibrato':'Kickoff = 0, da allineare al filmato'),'muted'),B('Esporta tag video CSV',()=>videoCsv(a)),B('Esporta Sportscode XML',()=>exportSportscode(a)));let reportHost=D(null,'report-panel');reportHost.hidden=true;d.append(B('▤ Tabellino gara',()=>openMatchReport(a,reportHost),'wide report-entry'),reportHost);if(archiveEditing){let tools=D(null,'archiveTools');tools.append(B('Modifica partita',()=>archiveEditor(a,d)),B('Elimina',()=>{if(confirm('Spostare questa partita nel cestino?')){(state.archiveTrash??=[]).push(a);state.archive=state.archive.filter(x=>x!==a);save();archives()}}));d.append(tools);}return d}));if(archiveEditing){for(let a of (state.archiveTrash||[]).filter(a=>a.league===archiveLeague)){let row=D(null,'line');row.append(D('Cestino · '+club(0,a)[1]+' – '+club(1,a)[1]),B('Ripristina',()=>{state.archive.push(a);state.archiveTrash=state.archiveTrash.filter(x=>x!==a);save();archives()}));$('archive').append(row)}}}
 let raf=0;function scrollMini(){let bottom=$('match').getBoundingClientRect().bottom,p=Math.max(0,Math.min(1,(110-bottom)/66));p=p*p*(3-2*p);$('mini').style.opacity=p;$('mini').style.transform='translateY('+(-8*(1-p))+'px) scale('+(.96+.04*p)+')';raf=0}window.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(scrollMini)},{passive:true});
 
-let vaEnabled=false,vaShowUnknown=false;
+let vaEnabled=false,vaLastTap=null;
 function fmtVideo(seconds,decimal=false){
  if(!Number.isFinite(seconds)||seconds<0)return '—';
  let ms=Math.round(seconds*1000),n=Math.floor(ms/1000),h=Math.floor(n/3600),m=Math.floor(n%3600/60),sec=n%60;
@@ -376,7 +376,21 @@ function parseVideo(input){
  return v.reduce((a,b)=>a*60+b,0)
 }
 function videoTeamColor(i,a=m){return i===null?'#52616d':a.sides[i].c}
-function videoTextColor(bg){let hex=String(bg).replace('#','');if(!/^[a-f\d]{6}$/i.test(hex))return '#fff';let r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);return (.299*r+.587*g+.114*b)>150?'#111a24':'#ffffff'}
+function videoTextColor(bg){let hex=String(bg).replace('#','');if(!/^[a-f\d]{6}$/i.test(hex))return '#fff';let rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));let L=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];return (L+.05)/.05>=1.05/(L+.05)?'#000000':'#ffffff'}
+/* Original rugby pictograms. Only fixed authored markup is used, never user input. */
+const vaGlyphs=Object.freeze({
+ MISCHIA:'<circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><path d="M3 19v-5l4-3 5 4 5-4 4 3v5M7 16h3m4 0h3M3 10l2 1m16-1-2 1"/>',
+ TOUCHE:'<circle cx="12" cy="8" r="2"/><path d="M12 12v9m-4-7 4 3 4-3M4 20v-6l4-3m12 9v-6l-4-3M12 5V2m-2 2 2-2 2 2"/>',
+ RUCK:'<circle cx="5" cy="7" r="1.8"/><circle cx="19" cy="7" r="1.8"/><path d="M2 19l3-7 5 4m12 3-3-7-5 4M2 21h20"/><ellipse cx="12" cy="18.5" rx="2.5" ry="1.4"/>',
+ MAUL:'<circle cx="6" cy="6" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="18" cy="6" r="1.8"/><path d="M3 20v-8l3-2 6 3 6-3 3 2v8M6 17v3m6-6v6m6-3v3M9 10l3-1 3 1"/>',
+ CALCIO:'<path d="M3 15l4 4h5l3-2-2-3-3 1-3-4m6-1 3-4 4-2m-3 1 3-1-1 3"/><ellipse cx="19" cy="11" rx="2.2" ry="1.3" transform="rotate(-35 19 11)"/>',
+ TURNOVER:'<path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/>',
+ RESTART:'<path d="M3 20h18M9 20l5-8M7 20h8M3 4h7m-3-3 3 3-3 3"/><ellipse cx="16" cy="9" rx="3.3" ry="1.9" transform="rotate(-37 16 9)"/>',
+ PUNIZIONE:'<path d="m3 13 4-3h4l3-3h7v5h-5l-3 7H7zM14 7l-4 6m5-9 2-2m3 3 3-1"/>',
+ PLACCAGGIO:'<circle cx="7" cy="5" r="1.8"/><circle cx="17" cy="6" r="1.8"/><path d="m3 21 3-8 3-3 6 4m-7 0 4 4 6-8 3 3 1 8M9 11l6 1"/>',
+ HIGHLIGHT:'<path d="m12 2 3 6.5 7 .9-5 5.2 1.4 7.1L12 18l-6.4 3.7L7 14.6 2 9.4l7-.9z"/>'
+});
+function vaGlyph(id){let e=E('span',null,'va-pictogram');e.setAttribute('aria-hidden','true');e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'+vaGlyphs[id]+'</svg>';return e}
 function videoFromAnchor(e,a=m){
  if(!Number.isFinite(e.wallAt)||!a.videoSync||!Number.isFinite(a.videoSync.wallAt)||!Number.isFinite(a.videoSync.videoSeconds))return null;
  let v=a.videoSync.videoSeconds+(e.wallAt-a.videoSync.wallAt)/1000;
@@ -406,17 +420,20 @@ function renderVA(){
  let count=(m.videoEvents||[]).length,missing=(m.videoEvents||[]).filter(e=>!Number.isFinite(exportVideoTime(e,m))).length;
  $('va-count').textContent=count+' TAG';$('va-exportblock').hidden=!count;$('va-undo').disabled=!count;
  $('va-sync-status').textContent=missing?missing+' DA VERIFICARE':m.videoSync?'CALIBRATO':'KICKOFF = 0';
- $('va-unknown').textContent=vaShowUnknown?'Nascondi ? incerti':'Mostra ? per incerti';$('va-unknown').setAttribute('aria-pressed',String(vaShowUnknown));
  if(!vaEnabled)return;
- $('va-teams').classList.toggle('show-unknown',vaShowUnknown);
- $('va-teams').replaceChildren(D('Evento','eyebrow'),...[0,1].map(i=>videoColumnIdentity(i)),...(vaShowUnknown?[D('?','va-columnteam')]:[]));
- $('va-actions').classList.toggle('show-unknown',vaShowUnknown);
+ let left=videoColumnIdentity(0),right=videoColumnIdentity(1),neutral=D('?','va-columnteam va-neutral-identity');
+ left.prepend(dot(videoTeamColor(0)));right.prepend(dot(videoTeamColor(1)));neutral.setAttribute('aria-label','Squadra non attribuita');
+ $('va-teams').replaceChildren(left,neutral,right);
  $('va-actions').replaceChildren(...videoTags.map(([id,label,style])=>{
-  let row=D(null,'va-tagrow va-'+style),title=D(null,'va-title'),icon={MISCHIA:'⟷',TOUCHE:'↥',RUCK:'≋',MAUL:'⇶',CALCIO:'↗',TURNOVER:'↺',RESTART:'▷',PUNIZIONE:'!',PLACCAGGIO:'⊗',HIGHLIGHT:'★'}[id];
-  title.append(E('span',icon,'va-icon'),E('span',label,'va-taglabel'));row.append(title);
-  for(let i of (vaShowUnknown?[0,1,null]:[0,1])){
-   let b=B(i===null?'?':club(i)[1],()=>addVideoTag(id,i),'va-tagbutton'+(i===null?' unknown':''));
-   b.dataset.tag=id;b.dataset.team=i===null?'unknown':String(i);let bg=videoTeamColor(i);b.style.background=bg;b.style.color=videoTextColor(bg);b.setAttribute('aria-label','Registra '+label+' · '+(i===null?'Squadra non attribuita':club(i)[0]));row.append(b);
+  let row=D(null,'va-tagrow va-'+style),title=D(label,'va-taglabel');
+  row.append(title);
+  for(let i of [0,null,1]){
+   let b=B(i===null?'?':'',()=>addVideoTag(id,i),'va-tagbutton'+(i===null?' unknown':''));
+   b.dataset.tag=id;b.dataset.team=i===null?'unknown':String(i);let bg=videoTeamColor(i);b.style.background=bg;b.style.color=videoTextColor(bg);
+   if(i!==null)b.append(vaGlyph(id));
+   if(vaLastTap&&vaLastTap.tag===id&&vaLastTap.team===i&&Date.now()-vaLastTap.at<750){b.classList.add('va-confirmed');b.append(E('span','✓','va-confirm-mark'))}
+   let description='Registra '+label+' · '+(i===null?'Squadra non attribuita':club(i)[0]);
+   b.setAttribute('aria-label',description);b.setAttribute('title',description);row.append(b);
   }return row
  }))
 }
@@ -425,6 +442,7 @@ function addVideoTag(type,i){
  let tag={kind:'VIDEO',id:m.next++,team:i,type,t:Math.floor(now()),half:m.half,at:actual(),wallAt:Date.now(),videoT:null,n:null,note:''};
  tag.videoT=videoFromAnchor(tag);if(tag.videoT!=null)tag.videoSource='anchor';
  (m.videoEvents??=[]).push(tag);
+ vaLastTap={tag:type,team:i,at:Date.now()};let last=vaLastTap;setTimeout(()=>{if(vaLastTap===last){vaLastTap=null;document.querySelectorAll('.va-confirmed').forEach(b=>{b.classList.remove('va-confirmed');b.querySelector('.va-confirm-mark')?.remove()})}},750);
  $('va-feedback').textContent='✓ '+fmt(tag.t)+' · '+vaLabels[type]+' · '+eventTeam(tag,m,true);
  render();
 }
@@ -488,7 +506,7 @@ function sportscodeXml(a=m,pre=a.videoPre??3,post=a.videoPost??3){
 }
 function exportSportscode(a=m){try{let xml=sportscodeXml(a);download('rugby-video-'+club(0,a)[1]+'-'+club(1,a)[1]+'.xml',xml,'application/xml;charset=utf-8')}catch(e){alert(e.message)}}
 $('va-toggle').onclick=()=>setVA(!vaEnabled);
-$('va-unknown').onclick=()=>{vaShowUnknown=!vaShowUnknown;renderVA()};
+
 $('va-undo').onclick=()=>{let e=(m.videoEvents||[]).reduce((last,x)=>!last||x.id>last.id?x:last,null);if(!e)return;moveToTrash(e);$('va-feedback').textContent='Tag annullato: puoi ripristinarlo da Eventi → Modifica.';render()};
 $('va-sync').ontoggle=()=>{if($('va-sync').open)populateSyncForm(m,$('va-sync-form'))};
 $('va-export').onclick=()=>videoCsv();$('va-xml').onclick=()=>exportSportscode();
