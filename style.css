@@ -359,3 +359,24 @@ h2{font-size:clamp(25px,6.1vw,32px);line-height:1;text-transform:uppercase}
 .va-confirm-mark{position:absolute;right:5px;top:3px;background:#dfff38;color:#111a24;border-radius:99px;width:19px;height:19px;font-size:13px;font-weight:900;line-height:19px;text-align:center;pointer-events:none}
 .va-tagbutton.unknown .va-confirm-mark{right:1px;top:1px;width:15px;height:15px;font-size:10px;line-height:15px}
 @media(prefers-reduced-motion:reduce){.va-tagbutton{transition:none}.va-tagbutton:active{transform:none}}
+
+/* Possession is deliberately collapsible and independent of video tags. */
+.pos-panel{background:#101b25;border:1px solid #ffffff20;border-radius:13px;margin:0 0 12px;padding:11px}
+.pos-panel summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:13px;font-weight:800;list-style:none}
+.pos-panel summary::-webkit-details-marker{display:none}
+.pos-panel summary>span:first-child::before{content:'› ';color:var(--accent);font-size:19px}
+.pos-panel[open] summary>span:first-child::before{content:'⌄ '}
+.pos-manual{font-size:10px;color:var(--sub);font-weight:600}
+#pos-summary{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:800;white-space:nowrap}
+.pos-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;font-weight:800;color:#b9c9d6}
+.pos-stats>div{display:flex;align-items:center;gap:7px}.pos-stats>div:last-child{justify-content:flex-end;flex-direction:row-reverse}
+.pos-stats strong{font:800 31px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#f5fafb}
+.pos-track{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#354352;margin:7px 0}
+.pos-track>div{height:100%;border:1px solid #ffffff22}
+.pos-controls{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:7px;margin:8px 0}
+.pos-controls button{min-height:46px;font-weight:850;font-size:13px;border:1px solid #ffffff40;padding:4px}
+.pos-controls button[aria-pressed="true"]{outline:2px solid #dfff38;outline-offset:1px}
+#pos-none{background:#52616d;color:#fff;font-size:19px}
+.pos-note{font-size:11px;line-height:1.35;color:#aebdcb}
+.va-pictogram svg{width:30px;height:30px}
+@media(max-width:350px){.pos-controls{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:6px}.pos-panel{padding:9px}.va-pictogram svg{width:28px;height:28px}}
