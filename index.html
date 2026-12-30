@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=4.1">
+<link rel="stylesheet" href="./style.css?v=4.2.1">
 <title>Rugby Match Control</title>
 </head>
 <body>
@@ -67,6 +67,7 @@
 <footer id="saveinfo" class="muted"></footer>
 <nav class="dock" aria-label="Navigazione rapida"><a href="#match" class="selected"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 5v14M6 9h3m6 0h3m-12 5h3m6 0h3"/></svg>Partita</a><a href="#record"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>Registra</a><a href="#videoanalysis" id="va-nav" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>Video</a><a href="#timeline"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1"/><circle cx="7" cy="12" r="1"/><circle cx="7" cy="18" r="1"/></svg>Eventi</a><a href="#archive-section"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h16v5H4zM6 9v11h12V9M10 13h4"/></svg>Archivio</a></nav>
 <script src="./report.js"></script>
+<script src="./fir-ocr.js"></script>
 <script>
 'use strict';const $=id=>document.getElementById(id), E=(tag,text,cls)=>{let x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x}, D=(t,c)=>E('div',t,c), B=(t,f,c)=>{let x=E('button',t,c);x.onclick=f;return x}, dot=c=>{let x=E('span',null,'dot');x.style.background=c;return x}, fmt=t=>String(Math.floor(Math.max(0,t)/60)).padStart(2,'0')+':'+String(Math.floor(Math.max(0,t)%60)).padStart(2,'0'), parse=t=>/^\d{1,3}:[0-5]\d$/.test(t)?t.split(':').reduce((a,b)=>a*60+Number(b),0):NaN;
 const elite=[['Rovigo','ROV','#b82435','#194b91'],['Valorugby','VAL','#ac2536','#193e70'],['Fiamme Oro','FFO','#862639'],['Petrarca','PET','#171717'],['Viadana','VIA','#eacb24','#171717'],['Biella','BIE','#215c32','#eacb24'],['Vicenza','VIC','#b82435'],['Mogliano','MOG','#ffffff','#174483'],['Lyons','LYO','#171717'],['Parabiago','PAR','#174483','#b82435']],cad=[['Udine','UDI','#171717'],['Mogliano','MOG','#ffffff','#174483'],['Mirano','MIR','#171717'],['Castellana','CAS','#174483'],['Bassano','BAS','#eacb24','#b82435'],['CUS Padova','CUS','#174483'],['Vicenza','VIC','#b82435'],['Trento','TRE','#eacb24','#174483'],['Riviera','RIV','#21814c'],['Montebelluna','MON','#174483']];const leagues={elite,cad}, palette=['#ffffff','#171717','#174483','#64a9e3','#b82435','#862639','#eacb24','#21814c','#ed8730','#783da5'];const types={'TRY':5,'CONVERSION':2,'PENALTY':3,'DROP':3,'YELLOW CARD':0,'RED CARD':0,'RED 20':0,'PENALTY TRY':7,'SUBSTITUTION':0,'HIGHLIGHT':0,'MISSED KICK':0}, labels=['TRY +5','CONV. +2','PEN. +3','DROP +3','Giallo','Rosso','Meta tecnica +7','Sostituzione','Highlight','Calcio sbagliato'];const videoTags=[
@@ -195,64 +196,52 @@ function config(){let d=$('config');d.replaceChildren();let top=D(null,'line');t
   return {found,warnings};
 }
 async function ocr(file,s,box){
-  box.querySelector('.ocr-preview')?.remove();
-  let ui=D(null,'editor ocr-preview'),canvas=E('canvas'),msg=D('Preparazione foto…','muted');
-  ui.append(E('strong','Verifica la lista gara'),D('Ritaglia una sola formazione. Mantieni visibili numero di maglia, cognome e nome. L’immagine viene elaborata sul dispositivo.','muted'),canvas,msg);box.append(ui);
-  let img;
+ box.querySelector('.ocr-preview')?.remove();
+ let ui=D(null,'editor ocr-preview'),canvas=E('canvas'),msg=D('Preparazione foto…','muted');
+ ui.append(E('strong','Lista gara FIR · lettura tabellare'),D('Indica i quattro angoli del blocco con numero maglia, ruolo e nome. Includi titolari e panchina, escludi tessera, data di nascita e sostituzioni.','muted'),canvas,msg);box.append(ui);
+ let img;
+ try{
+  if('createImageBitmap' in window)try{img=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(_){}
+  if(!img)img=await new Promise((ok,no)=>{let im=new Image(),url=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(url);ok(im)};im.onerror=()=>{URL.revokeObjectURL(url);no(Error('Immagine non leggibile'))};im.src=url})
+ }catch(e){msg.textContent='Foto non leggibile. Puoi inserire i nominativi manualmente.';return}
+ let points=[],busy=false,angle=0,original=img,ready=null;
+ const corners=['alto sinistra','alto destra (prima della tessera)','basso destra (fine panchina)','basso sinistra'];
+ function draw(){
+  canvas.width=img.width||img.naturalWidth;canvas.height=img.height||img.naturalHeight;let ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);ctx.lineWidth=Math.max(3,canvas.width*.004);ctx.strokeStyle='#dfff38';ctx.fillStyle='#dfff38';ctx.beginPath();
+  points.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)});if(points.length===4)ctx.closePath();ctx.stroke();
+  points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(7,canvas.width*.009),0,Math.PI*2);ctx.fill();ctx.font='bold '+Math.max(25,canvas.width*.025)+'px sans-serif';ctx.fillText(String(i+1),p.x+12,p.y-12)});
+  msg.textContent=points.length<4?'Tocca angolo '+(points.length+1)+': '+corners[points.length]:'Ritaglio pronto. Leggi la formazione.';
+  read.disabled=points.length!==4||busy;
+ }
+ function reset(){points=[];ready=null;ui.querySelector('.fir-crop')?.remove();draw()}
+ function rotate(){if(busy)return;let r=E('canvas');r.width=img.height||img.naturalHeight;r.height=img.width||img.naturalWidth;let c=r.getContext('2d');c.translate(r.width,0);c.rotate(Math.PI/2);c.drawImage(img,0,0);img=r;reset()}
+ const controls=D(null,'ocr-controls'),read=B('Leggi formazione',recognize,'active'),manual=B('Inserisci o incolla manualmente',()=>rosterEditor(s,box,s.roster.map(p=>p.n+' '+p.name).join('\n')),'wide');
+ controls.append(B('↻ Ruota',rotate),B('Rifai 4 angoli',()=>{if(!busy)reset()}));
+ ui.append(controls,read,manual);
+ canvas.classList.add('fir-select');canvas.setAttribute('aria-label','Foto lista gara: seleziona quattro angoli');
+ canvas.onclick=e=>{if(busy||points.length===4)return;let r=canvas.getBoundingClientRect(),left=r.left+canvas.clientLeft,top=r.top+canvas.clientTop,w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||e.clientX<left||e.clientX>left+w||e.clientY<top||e.clientY>top+h)return;points.push({x:(e.clientX-left)*canvas.width/w,y:(e.clientY-top)*canvas.height/h});draw()};
+ draw();
+ async function recognize(){
+  if(busy||points.length!==4)return;busy=true;read.disabled=true;msg.textContent='Raddrizzamento tabella…';
   try{
-    if('createImageBitmap' in window){try{img=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(_){}}
-    if(!img)img=await new Promise((ok,no)=>{let im=new Image(),url=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(url);ok(im)};im.onerror=()=>{URL.revokeObjectURL(url);no(Error('Immagine non leggibile'))};im.src=url})
-  }catch(e){msg.textContent='Foto non leggibile. Puoi incollare o inserire i nominativi manualmente.';rosterEditor(s,box,s.roster.map(p=>p.n+' '+p.name).join('\n'));return}
-  let angle=0, crop={top:0,bottom:0,left:0,right:0},contrast=true,busy=false;
-  let cropInputs={},sliderBox=D(null,'ocr-sliders');
-  for(let [key,label] of [['top','Alto'],['bottom','Basso'],['left','Sinistra'],['right','Destra']]){
-    let labelEl=E('label',label+' 0%'),r=E('input');r.type='range';r.min=0;r.max=42;r.step=1;r.value=0;r.setAttribute('aria-label','Ritaglio '+label);cropInputs[key]={r,labelEl,label};
-    r.oninput=()=>{crop[key]=+r.value;labelEl.textContent=label+' '+r.value+'%';draw()};let col=D(null);col.append(labelEl,r);sliderBox.append(col)
-  }
-  function draw(){
-    const ow=img.width||img.naturalWidth,oh=img.height||img.naturalHeight,rot=angle%180!==0,w=rot?oh:ow,h=rot?ow:oh;
-    const scale=Math.min(1,2600/Math.max(w,h)),work=E('canvas');work.width=Math.max(1,Math.round(w*scale));work.height=Math.max(1,Math.round(h*scale));
-    let ctx=work.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,work.width,work.height);ctx.translate(work.width/2,work.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(img,-ow*scale/2,-oh*scale/2,ow*scale,oh*scale);
-    let sx=work.width*crop.left/100,sy=work.height*crop.top/100,sw=Math.max(1,work.width*(1-(crop.left+crop.right)/100)),sh=Math.max(1,work.height*(1-(crop.top+crop.bottom)/100));
-    // Upscale small cropped text for recognition, cap dimensions to limit iPhone memory.
-    let up=Math.min(3,2400/Math.max(sw,sh));up=Math.max(.2,up);
-    canvas.width=Math.round(sw*up);canvas.height=Math.round(sh*up);
-    let dest=canvas.getContext('2d',{willReadFrequently:true});dest.fillStyle='#fff';dest.fillRect(0,0,canvas.width,canvas.height);dest.imageSmoothingEnabled=true;dest.imageSmoothingQuality='high';dest.drawImage(work,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-    if(contrast){
-      let im=dest.getImageData(0,0,canvas.width,canvas.height), data=im.data,hist=new Uint32Array(256);
-      for(let j=0;j<data.length;j+=4){let v=Math.round(.299*data[j]+.587*data[j+1]+.114*data[j+2]);hist[v]++;data[j]=data[j+1]=data[j+2]=v;}
-      let total=data.length/4,lo=0,hi=255,count=0;
-      for(let i=0;i<256;i++){count+=hist[i];if(count>=total*.04){lo=i;break}}count=0;
-      for(let i=255;i>=0;i--){count+=hist[i];if(count>=total*.025){hi=i;break}}
-      if(hi-lo>25)for(let j=0;j<data.length;j+=4){let v=Math.max(0,Math.min(255,Math.round((data[j]-lo)*255/(hi-lo))));data[j]=data[j+1]=data[j+2]=v}
-      dest.putImageData(im,0,0);
-    }
-    work.width=work.height=1;
-  }
-  function resetCrop(){for(let key of Object.keys(crop)){crop[key]=0;let o=cropInputs[key];o.r.value=0;o.labelEl.textContent=o.label+' 0%'}draw()}
-  let controls=D(null,'ocr-controls'),turn=B('↻ Ruota 90°',()=>{angle=(angle+90)%360;resetCrop()}),tune=B('Contrasto ON',()=>{contrast=!contrast;tune.textContent=contrast?'Contrasto ON':'Contrasto OFF';draw()}),reset=B('Reset ritaglio',resetCrop);
-  let read=B('Leggi formazione',recognize,'active'),manual=B('Inserisci manualmente',()=>rosterEditor(s,box,s.roster.map(p=>p.n+' '+p.name).join('\n')));
-  controls.append(turn,tune,reset);
-  let actions=D(null,'two');actions.append(read,manual);
-  ui.append(controls,sliderBox,actions);
-  msg.textContent='Controlla orientamento e ritaglio, poi avvia il riconoscimento.';
-  try{draw()}catch(e){msg.textContent='Impossibile elaborare questa immagine. Usa l’inserimento manuale.';read.disabled=true;return}
-  async function recognize(){
-    if(busy)return;busy=true;read.disabled=true;turn.disabled=tune.disabled=reset.disabled=true;Object.values(cropInputs).forEach(o=>o.r.disabled=true);
-    msg.textContent='Riconoscimento in corso… necessario internet per scaricare il modello OCR.';
-    try{
-      if(!window.Tesseract)await new Promise((ok,no)=>{let sc=E('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>no(Error('Connessione non disponibile per OCR'));document.head.append(sc)});
-      let worker=await Tesseract.createWorker('ita',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5',langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:x=>{msg.textContent=x.status+' '+Math.round((x.progress||0)*100)+'%'}});
-      let result;try{await worker.setParameters({tessedit_pageseg_mode:6,preserve_interword_spaces:'1'});result=await worker.recognize(canvas)}finally{await worker.terminate()}
-      let raw=result.data.text||'',parsed=parseRosterOCR(raw),found=parsed.found;
-      msg.textContent=found.length+' numeri candidati · '+parsed.warnings.length+' righe ambigue. Controlla tutti i nominativi prima di salvare; nessun dato è stato ancora importato.';
-      ui.querySelector('.ocr-results')?.remove();
-      let detail=E('details');detail.className='ocr-results';detail.append(E('summary','Mostra testo OCR e righe da verificare'),E('pre',raw||'Nessun testo riconosciuto'));detail.lastChild.style.whiteSpace='pre-wrap';if(parsed.warnings.length)detail.append(E('pre',parsed.warnings.join('\n')));ui.append(detail);
-      rosterEditor(s,box,found.length?found.map(p=>p.n+' '+p.name).join('\n'):s.roster.map(p=>p.n+' '+p.name).join('\n'));
-    }catch(e){msg.textContent='OCR non disponibile: '+(e?.message||String(e))+' · Inserimento manuale disponibile.';rosterEditor(s,box,s.roster.map(p=>p.n+' '+p.name).join('\n'))}
-    finally{busy=false;read.disabled=false;turn.disabled=tune.disabled=reset.disabled=false;Object.values(cropInputs).forEach(o=>o.r.disabled=false)}
-  }
+   if(!window.FIR)throw Error('Modulo OCR non disponibile');
+   let [tl,tr,br,bl]=points;if(tr.x-tl.x<50||br.x-bl.x<50||bl.y-tl.y<50||br.y-tr.y<50)throw Error('Controlla ordine e posizione dei quattro angoli');
+   ready=FIR.warp(img,points);
+   let old=ui.querySelector('.fir-crop');old?.remove();let preview=D(null,'fir-crop');preview.append(D('Solo queste tre colonne saranno lette','muted'),ready);ui.append(preview);
+   let result=await FIR.recognize(ready,t=>{msg.textContent='Lettura locale · '+t});
+   let rows=result.rows,review=D(null,'editor fir-review');ui.querySelector('.fir-review')?.remove();
+   let uncertain=rows.filter(r=>r.uncertain).length;
+   msg.textContent=rows.length+' nominativi candidati · '+uncertain+' da verificare. Nessun dato salvato.';
+   if(!rows.length){review.append(D('Nessuna formazione riconosciuta. Verifica ritaglio o usa l’inserimento manuale.','muted'));ui.append(review);return}
+   review.append(E('strong','Controlla ogni riga'),D('I numeri incerti o duplicati vanno verificati. Non vengono completati automaticamente.','muted'));
+   let edits=rows.map(r=>{let row=D(null,'fir-review-row'),num=E('input'),name=E('input'),remove=B('×',()=>{entry.skip=!entry.skip;num.disabled=name.disabled=entry.skip;row.classList.toggle('skipped',entry.skip);remove.textContent=entry.skip?'↶':'×'});num.type='number';num.inputMode='numeric';num.min=1;num.max=99;num.value=r.n??'';num.setAttribute('aria-label','Numero maglia');name.value=r.name;name.setAttribute('aria-label','Cognome e nome');let entry={num,name,skip:false};row.append(num,name,remove);let snippet=FIR.rowPreview(ready,result.layout,r.rowIndex);snippet.className='fir-row-snippet';review.append(snippet,row);if(r.uncertain)review.append(D('⚠ Verifica questa riga','fir-uncertain'));return entry});
+   review.append(B('Conferma formazione rilevata',()=>{let out=[],seen=new Set();for(let x of edits){if(x.skip)continue;let n=Number(x.num.value),name=x.name.value.trim().replace(/\s+/g,' ');if(!Number.isInteger(n)||n<1||n>99||!name||seen.has(n)){alert('Verifica tutti i numeri e nomi (nessun duplicato).');return}seen.add(n);out.push({n,name})}if(!out.length)return alert('Lista vuota');if(out.length<15&&!confirm('Salvare soltanto '+out.length+' giocatori?'))return;s.roster=out.sort((a,b)=>a.n-b.n);config()},'wide active'));
+   ui.append(review)
+  }catch(e){msg.textContent='OCR: '+(e.message||String(e))+' · Puoi rifare gli angoli o inserire manualmente.'}
+  finally{busy=false;read.disabled=false}
+ }
 }
+
 function apply(force){if(draft.sides[0].i===draft.sides[1].i)return alert('Scegli due squadre diverse');let same=draft.league===m.league&&draft.sides.every((s,i)=>s.i===m.sides[i].i),swap=draft.league===m.league&&draft.sides.every((s,i)=>s.i===m.sides[1-i].i);let busy=m.events.length||m.trash.length||(m.videoEvents||[]).length||(m.videoTrash||[]).length||now()>0||m.anchor,createNew=force||(!same&&!swap&&busy);if(createNew){if(!confirm('Iniziare una nuova partita? La precedente sarà archiviata.'))return;settle();if(busy)state.archive.push(structuredClone(m));m=state.match=fresh(draft.league)}else if(swap){if(m.possession){m.possession.seconds.reverse();if(m.possession.team!==null)m.possession.team=1-m.possession.team}[...allEvents(m),...allTrash(m)].forEach(e=>{if(e.team!==null)e.team=1-e.team})}m.league=draft.league;m.sides=draft.sides;if(createNew)m.reportMeta={};if(draft.reportMetaUpdates)m.reportMeta={...(m.reportMeta||{}),...draft.reportMetaUpdates};$('report-host').hidden=true;for(let s of m.sides)if(s.roster.some(p=>p.name))state.db[m.league+':'+s.i]=structuredClone(s.roster);$('config').hidden=true;editing=false;archiveLeague=m.league;$('va-sync').open=false;choose(0);render()}$('setup').onclick=()=>{draft=structuredClone(m);config()};
 function archives(){$('archivecount').textContent=state.archive.length+' partite';$('archive').replaceChildren(...state.archive.map(a=>{let d=E('details'),s=E('summary',club(0,a)[0]+' '+score(0,a)+' – '+score(1,a)+' '+club(1,a)[0]);d.append(s);a.events.forEach(e=>d.append(D(fmt(e.t)+' · '+club(e.team,a)[1]+' · '+e.type+' · '+(e.n??'')+' '+player(e.team,e.n,a),'event')));d.append(B('Esporta CSV',()=>csv(a)));return d}))}function download(name,data,type){let url=URL.createObjectURL(new Blob([data],{type})),a=E('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}function csv(a=m){let rows=[['Tempo','Periodo','Squadra','Numero','Nome','Evento','Punti','Entrante'],...allEvents(a).map(e=>[fmt(e.t),e.half,eventTeam(e,a),e.n,eventName(e,a),eventCode(e),isVideoEvent(e)?0:types[e.type],e.enter])];download('rugby-'+club(0,a)[1]+'-'+club(1,a)[1]+'.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n'),'text/csv;charset=utf-8')}$('csv').onclick=()=>csv();$('backup').onclick=()=>{let snapshot=structuredClone(state);snapshot.match.possession={seconds:possessionTotals(m),team:null,since:null};download('rugby-backup.json',JSON.stringify(snapshot,null,2),'application/json')};$('restore').onclick=()=>$('backupfile').click();$('backupfile').onchange=async e=>{try{let v=normalizeLegacy(JSON.parse(await e.target.files[0].text()));if(!validState(v))throw Error();if(!confirm('Sostituire i dati locali con il backup?'))return;state=v;storageInvalid=false;m=state.match;settle();archiveLeague=m.league;$('va-sync').open=false;$('report-host').hidden=true;choose(0);render()}catch(x){alert('Backup non valido')}};
 let expanded=false,archiveLeague=m.league, pending=null,substitutionMode=false;

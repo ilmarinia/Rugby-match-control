@@ -392,3 +392,16 @@ h2{font-size:clamp(25px,6.1vw,32px);line-height:1;text-transform:uppercase}
  .va-pictogram.imported-pictogram svg{visibility:hidden}
  @media(max-width:350px){.va-pictogram.imported-pictogram{width:48px;height:32px}}
 }
+
+.fir-select{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair;border:1px solid #ffffff44;border-radius:8px}
+.fir-crop canvas{display:block;width:100%;height:auto;border-radius:8px;margin:6px 0}
+.fir-review-row{display:grid;grid-template-columns:58px minmax(0,1fr) 44px;gap:5px;margin:6px 0}
+.fir-review-row input{width:100%;padding:7px;min-height:44px;font-size:16px}
+.fir-review-row button{padding:4px;min-height:44px;font-size:19px}
+.fir-review-row.skipped{opacity:.5}.fir-uncertain{font-size:11px;color:#ffd782;margin:-4px 0 7px}
+.fir-row-snippet{width:100%;height:auto;display:block;border-radius:4px;margin:12px 0 3px;background:#fff}
+
+/* FIR selection: remove the legacy 300px object-fit letterbox. The displayed
+   canvas content is its real intrinsic aspect ratio, so touch coordinates
+   correspond to image pixels (including the CSS border adjustment). */
+.ocr-preview canvas.fir-select,.ocr-preview .fir-crop canvas{width:100%;height:auto;max-height:none;object-fit:fill}
