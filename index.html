@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=4.0">
+<link rel="stylesheet" href="./style.css?v=4.1">
 <title>Rugby Match Control</title>
 </head>
 <body>
@@ -61,7 +61,7 @@
 <section id="archive-section" class="panel archivepanel" aria-labelledby="archive-heading">
   <div class="sectionheading"><div><p class="eyebrow">RIEPILOGO · <span id="archivecount"></span></p><h2 id="archive-heading">Archivio partite</h2></div><span class="section-index">03</span></div>
   <div id="archivefilter"></div><div id="archive"></div>
-  <div class="two export-actions"><button id="csv">↓ Esporta CSV</button><button id="backup">↓ Backup JSON</button></div><div id="va-exportblock" hidden><div class="two"><button id="va-export">↓ CSV video</button><button id="va-xml">↓ XML Sportscode</button></div><p class="muted va-exportnote">XML: timeline continua relativa al primo AVVIA (Kickoff = 0). Il videoanalista allinea il marcatore al calcio d’inizio del filmato.</p><details id="va-sync" class="va-sync"><summary><span>Impostazioni XML · facoltative</span><span id="va-sync-status" class="eyebrow">KICKOFF = 0</span></summary><div id="va-sync-form"></div></details></div><button id="report-current" class="wide report-entry">▤ Tabellino gara</button><div id="report-host" class="report-panel" hidden></div><details class="logo-settings"><summary>Loghi squadra · importazione locale</summary><p class="muted">Puoi importare il pacchetto JSON privato dei marchi su questo dispositivo. Le immagini rimangono nel browser: non vengono caricate online. Se non importi nulla, puoi usare sigle e colori.</p><div id="logo-import-status" class="muted" role="status"></div><div class="two"><button id="logo-import">Importa loghi JSON</button><button id="logo-remove">Rimuovi importati</button></div><input id="logo-file" type="file" accept=".json,application/json" hidden></details><button id="restore" class="wide">Importa backup</button><input id="backupfile" type="file" accept=".json" hidden>
+  <div class="two export-actions"><button id="csv">↓ Esporta CSV</button><button id="backup">↓ Backup JSON</button></div><div id="va-exportblock" hidden><div class="two"><button id="va-export">↓ CSV video</button><button id="va-xml">↓ XML Sportscode</button></div><p class="muted va-exportnote">XML: timeline continua relativa al primo AVVIA (Kickoff = 0). Il videoanalista allinea il marcatore al calcio d’inizio del filmato.</p><details id="va-sync" class="va-sync"><summary><span>Impostazioni XML · facoltative</span><span id="va-sync-status" class="eyebrow">KICKOFF = 0</span></summary><div id="va-sync-form"></div></details></div><button id="report-current" class="wide report-entry">▤ Tabellino gara</button><div id="report-host" class="report-panel" hidden></div><details class="logo-settings"><summary>Loghi squadra · importazione locale</summary><p class="muted">Puoi importare il pacchetto JSON privato dei marchi su questo dispositivo. Le immagini rimangono nel browser: non vengono caricate online. Se non importi nulla, puoi usare sigle e colori.</p><div id="logo-import-status" class="muted" role="status"></div><div class="two"><button id="logo-import">Importa loghi JSON</button><button id="logo-remove">Rimuovi importati</button></div><input id="logo-file" type="file" accept=".json,application/json" hidden></details><details class="logo-settings"><summary>Icone videoanalisi · importazione locale</summary><p class="muted">Importa il pacchetto JSON privato di pittogrammi. Quelli non presenti restano originali. I file sono utilizzati solo sul dispositivo.</p><div id="icons-status" class="muted" role="status"></div><div class="two"><button id="icons-import">Importa icone JSON</button><button id="icons-remove">Ripristina originali</button></div><input id="icons-file" type="file" accept=".json,application/json" hidden></details><button id="restore" class="wide">Importa backup</button><input id="backupfile" type="file" accept=".json" hidden>
 </section>
 </main>
 <footer id="saveinfo" class="muted"></footer>
@@ -397,7 +397,29 @@ PUNIZIONE:'<path fill-rule="evenodd" d="M6 18a8 8 0 1 0 15.4-3H37V7H21l-8 3a8 8 
 PLACCAGGIO:'<circle cx="24" cy="6" r="3"/><path d="M21 10h6.3l3.8 9-6 3-7-8Z"/><circle cx="12" cy="14" r="2.8"/><path d="M3 20 8 15l6 1 9 3-1 4-11-2-7 4-3-3Z"/><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m24 13-7 5-3-3m12-2 7-2 4 3m-11 7 5 7 6-1m-13-6-3 7-5 1M9 22l-3 5-5 1m11-6 4 4"/></g>',
 HIGHLIGHT:'<path d="m20 1 4.6 10 11 1.4-8 7.7 2.2 11-9.8-5.4-9.8 5.4 2.2-11-8-7.7 11-1.4z"/>'
 });
-function vaGlyph(id){let e=E('span',null,'va-pictogram');e.setAttribute('aria-hidden','true');e.innerHTML='<svg viewBox="0 0 40 32" fill="currentColor" focusable="false" aria-hidden="true">'+vaGlyphs[id]+'</svg>';return e}
+/* Private icon packs only. PNG alpha masks are stored locally, not bundled or fetched. */
+const ICON_STORAGE_KEY='rugby-video-icons-v1',ICON_PACK_MAX=250000;
+let importedVideoIcons={};
+function validateVideoIconPack(input){
+ if(typeof input!=='string'||input.length>ICON_PACK_MAX)throw Error('Pacchetto icone troppo grande');
+ let pack=JSON.parse(input);if(!pack||pack.version!==1||!pack.icons||typeof pack.icons!=='object'||Array.isArray(pack.icons))throw Error('Formato icone non riconosciuto');
+ let entries=Object.entries(pack.icons),out={};if(!entries.length||entries.length>videoTags.length)throw Error('Numero icone non valido');
+ for(let [key,url] of entries){
+  if(!Object.hasOwn(vaLabels,key)||typeof url!=='string'||url.length>66000)throw Error('Tag icona non valido');
+  let match=url.match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);if(!match||match[1].length%4!==0)throw Error('Solo PNG locali in base64');
+  let raw=atob(match[1]),bytes=[137,80,78,71,13,10,26,10];if(raw.length>48000||raw.length<45||!bytes.every((x,j)=>raw.charCodeAt(j)===x))throw Error('PNG non valido');
+  let u32=n=>raw.charCodeAt(n)*16777216+raw.charCodeAt(n+1)*65536+raw.charCodeAt(n+2)*256+raw.charCodeAt(n+3);
+  if(u32(8)!==13||raw.slice(12,16)!=='IHDR'||u32(16)<1||u32(20)<1||u32(16)>256||u32(20)>256||raw.charCodeAt(24)!==8||raw.charCodeAt(25)!==6||raw.charCodeAt(26)!==0||raw.charCodeAt(27)!==0||raw.charCodeAt(28)!==0)throw Error('PNG RGBA non valido (max 256 px)');
+  let pos=33,idat=false,end=false;while(pos<raw.length){if(pos+12>raw.length)throw Error('PNG incompleto');let n=u32(pos),t=raw.slice(pos+4,pos+8);if(pos+12+n>raw.length)throw Error('PNG incompleto');if(t==='IDAT'){idat=true}else if(t==='IEND'&&n===0&&idat&&pos+12===raw.length){end=true}else throw Error('PNG contiene dati non supportati');pos+=12+n}
+  if(!end)throw Error('PNG incompleto');out[key]=url
+ }return out
+}
+function loadVideoIcons(){try{let raw=localStorage.getItem(ICON_STORAGE_KEY);importedVideoIcons=raw?validateVideoIconPack(raw):{}}catch(_){importedVideoIcons={}}}
+function importVideoIcons(input){let next={...importedVideoIcons,...validateVideoIconPack(input)},json=JSON.stringify({version:1,icons:next});if(json.length>ICON_PACK_MAX)throw Error('Pacchetto icone troppo grande');localStorage.setItem(ICON_STORAGE_KEY,json);importedVideoIcons=next;return Object.keys(next).length}
+function resetVideoIcons(){localStorage.removeItem(ICON_STORAGE_KEY);importedVideoIcons={}}
+function iconsStatus(){let n=Object.keys(importedVideoIcons).length;$('icons-status').textContent=n?n+' icone locali attive · '+(videoTags.length-n)+' originali':'Icone originali attive';$('icons-remove').disabled=!n}
+function vaGlyph(id){let e=E('span',null,'va-pictogram');e.setAttribute('aria-hidden','true');e.innerHTML='<svg viewBox="0 0 40 32" fill="currentColor" focusable="false" aria-hidden="true">'+vaGlyphs[id]+'</svg>';if(importedVideoIcons[id]){e.classList.add('imported-pictogram');e.style.setProperty('--icon-mask','url("'+importedVideoIcons[id]+'")')}return e}
+loadVideoIcons();
 /* Manual possession is timed independently of the edited match minute, but stops with the game clock. */
 function validPossession(p){return !!p&&Array.isArray(p.seconds)&&p.seconds.length===2&&p.seconds.every(n=>Number.isFinite(n)&&n>=0)&&[null,0,1].includes(p.team)&&(p.team===null?p.since===null:Number.isFinite(p.since)&&p.since>=0)}
 function possessionState(a=m){if(!validPossession(a.possession))a.possession={seconds:[0,0],team:null,since:null};return a.possession}
@@ -542,6 +564,10 @@ $('logo-import').onclick=()=>$('logo-file').click();
 $('logo-file').onchange=async e=>{let f=e.target.files?.[0];if(!f)return;try{if(f.size>LOGO_PACK_MAX)throw Error('Pacchetto troppo grande');let count=importLogoPack(await f.text());render();updateLogoStatus();$('logo-import-status').textContent=count+' loghi importati. Rimangono su questo dispositivo.'}catch(err){$('logo-import-status').textContent=err?.name==='QuotaExceededError'?'Spazio locale insufficiente: i loghi e le partite già salvati restano invariati.':'Importazione non riuscita: '+(err?.message||'file non valido')};e.target.value=''};
 $('logo-remove').onclick=()=>{if(!confirm('Rimuovere i loghi importati da questo dispositivo? I dati delle partite restano invariati.'))return;try{localStorage.removeItem(LOGO_STORAGE_KEY);importedLogos={};render();updateLogoStatus()}catch(e){$('logo-import-status').textContent='Impossibile rimuovere i loghi importati.'}};
 updateLogoStatus();
+$('icons-import').onclick=()=>$('icons-file').click();
+$('icons-file').onchange=async e=>{let f=e.target.files?.[0];if(!f)return;try{if(f.size>ICON_PACK_MAX)throw Error('Pacchetto troppo grande');importVideoIcons(await f.text());render();iconsStatus()}catch(err){$('icons-status').textContent='Importazione non riuscita: '+(err?.message||'file non valido')};e.target.value=''};
+$('icons-remove').onclick=()=>{if(!confirm('Ripristinare le icone originali? Partite e loghi squadra restano invariati.'))return;try{resetVideoIcons();render();iconsStatus()}catch(err){$('icons-status').textContent='Impossibile rimuovere le icone locali.'}};
+iconsStatus();
 $('bench').after($('sub'));
 $('recover').onclick=()=>recoverSubstitution();$('report-current').onclick=()=>openMatchReport(m,$('report-host'));
 $('undo').onclick=()=>{let e=allEvents(m).reduce((last,x)=>!last||x.id>last.id?x:last,null);if(!e)return;if(!confirm('Spostare l’ultimo evento nel cestino? Potrai ripristinarlo.'))return;moveToTrash(e);$('feedback').textContent='Ultimo evento spostato nel cestino';render();selectPlayer(null)};
