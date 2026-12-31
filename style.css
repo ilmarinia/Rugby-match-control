@@ -410,3 +410,8 @@ h2{font-size:clamp(25px,6.1vw,32px);line-height:1;text-transform:uppercase}
 .roster-import-panel textarea{width:100%;min-height:110px;margin:6px 0}
 .roster-import-panel .muted{margin:8px 0}
 .roster-import-review{padding-top:10px;border-top:1px solid #ffffff22}
+
+/* Automatic FIR photo review */
+.fir-auto-status{display:grid;gap:8px;margin:12px 0}.fir-auto-status progress{width:100%;height:8px;accent-color:var(--cyan)}.fir-auto-review{display:grid;gap:14px}.fir-auto-group>strong{display:block;color:var(--muted);font-size:11px;letter-spacing:.11em;margin:10px 0 6px}.fir-auto-entry{border:1px solid transparent;border-radius:12px;padding:3px}.fir-auto-entry.needs-review{border-color:#ffd78266;background:#ffd7820c}.fir-auto-entry.skipped{opacity:.5}.fir-auto-entry .fir-row-snippet{max-height:80px;object-fit:contain;background:#fff;margin:3px 0}.fir-auto-entry .fir-uncertain{padding:0 6px;margin:0 0 3px}.fir-add-row{margin-top:5px;font-size:12px}
+
+.fir-prep-button{font-size:12px;margin:9px 0 0}.fir-prep-status:empty{display:none}.fir-prep-status{margin:5px 0 10px}
