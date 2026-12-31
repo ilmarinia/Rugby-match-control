@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./mc-rugby-180.png">
 <link rel="icon" href="./mc-rugby-192.png">
-<link rel="stylesheet" href="./style.css?v=4.5">
+<link rel="stylesheet" href="./style.css?v=4.5.1">
 <title>Rugby Match Control</title>
 </head>
 <body>
@@ -32,7 +32,7 @@
 <section id="videoanalysis" class="panel va-panel" aria-labelledby="va-heading" hidden>
   <div class="va-compact-head"><h2 id="va-heading">Videoanalisi</h2><p class="eyebrow" id="va-live-state">PRONTO</p><span id="va-count" class="eyebrow">0 TAG</span></div>
   <div id="va-feedback" class="va-feedback" role="status" aria-live="polite">Nessun tag registrato</div>
-  <details id="va-zone-details" class="va-zone-details" hidden><summary><span>Zona campo <small>· facoltativa</small></span><strong id="va-zone-summary">—</strong></summary><p class="va-zone-label">Sinistra / destra dalla prospettiva della ripresa</p><div class="va-field-zones" role="group" aria-label="Zona campo ultimo tag"><button data-zone="L1" aria-label="Zona L1">L1</button><button data-zone="L2" aria-label="Zona L2">L2</button><button data-zone="L3" aria-label="Zona L3">L3</button><button data-zone="R3" aria-label="Zona R3">R3</button><button data-zone="R2" aria-label="Zona R2">R2</button><button data-zone="R1" aria-label="Zona R1">R1</button></div><button id="va-zone-clear" class="va-zone-clear">Non attribuita</button></details>
+  <details id="va-zone-details" class="va-zone-details" hidden open><summary><span>Zona campo <small>· facoltativa</small></span><strong id="va-zone-summary">—</strong></summary><p class="va-zone-label">Sinistra / destra dalla prospettiva della ripresa</p><div class="va-field-zones" role="group" aria-label="Zona campo ultimo tag"><button data-zone="L1" aria-label="Zona L1">L1</button><button data-zone="L2" aria-label="Zona L2">L2</button><button data-zone="L3" aria-label="Zona L3">L3</button><button data-zone="R3" aria-label="Zona R3">R3</button><button data-zone="R2" aria-label="Zona R2">R2</button><button data-zone="R1" aria-label="Zona R1">R1</button></div><button id="va-zone-clear" class="va-zone-clear">Non attribuita</button></details>
   <div id="pos-panel" class="pos-panel" aria-label="Possesso palla manuale">
     <div class="pos-title"><strong>Possesso palla</strong><span class="pos-manual">Manuale</span></div>
     <div id="pos-controls" class="pos-controls"><button id="pos-a">A</button><button id="pos-none" aria-label="Palla fuori o possesso non attribuito">Ⅱ</button><button id="pos-b">B</button></div>
@@ -507,7 +507,7 @@ function renderVA(){
  let lastTag=(m.videoEvents||[]).reduce((last,x)=>!last||x.id>last.id?x:last,null);
  $('va-feedback').textContent=lastTag?'✓ '+fmt(lastTag.t)+' · '+vaLabels[lastTag.type]+' · '+videoDetail(lastTag,m):'Nessun tag registrato';
  let zoneDetails=$('va-zone-details');zoneDetails.hidden=!lastTag;
- if(lastTag){if(zoneDetails.dataset.event!==String(lastTag.id))zoneDetails.open=false;zoneDetails.dataset.event=String(lastTag.id);for(let b of zoneDetails.querySelectorAll('[data-zone]'))b.setAttribute('aria-pressed',String(b.dataset.zone===lastTag.zone));$('va-zone-summary').textContent=fieldZones[lastTag.zone]||'—'}
+ if(lastTag){zoneDetails.dataset.event=String(lastTag.id);for(let b of zoneDetails.querySelectorAll('[data-zone]'))b.setAttribute('aria-pressed',String(b.dataset.zone===lastTag.zone));$('va-zone-summary').textContent=fieldZones[lastTag.zone]||'—'}
  $('va-count').textContent=count+' TAG';$('va-exportblock').hidden=!count;$('va-undo').disabled=!count;
  $('va-sync-status').textContent=missing?missing+' DA VERIFICARE':m.videoSync?'CALIBRATO':'KICKOFF = 0';
  updatePossessionDisplay();
@@ -604,7 +604,7 @@ function sportscodeXml(a=m,pre=a.videoPre??3,post=a.videoPost??3){
 }
 function exportSportscode(a=m){try{let xml=sportscodeXml(a);download('rugby-video-'+club(0,a)[1]+'-'+club(1,a)[1]+'.xml',xml,'application/xml;charset=utf-8')}catch(e){alert(e.message)}}
 $('va-toggle').onclick=()=>setVA(!vaEnabled);
-function assignLastZone(v){let e=(m.videoEvents||[]).reduce((last,x)=>!last||x.id>last.id?x:last,null);if(!e||String(e.id)!==$('va-zone-details').dataset.event||v&&!Object.hasOwn(fieldZones,v))return;e.zone=v||null;render();$('va-zone-details').open=false}
+function assignLastZone(v){let e=(m.videoEvents||[]).reduce((last,x)=>!last||x.id>last.id?x:last,null);if(!e||String(e.id)!==$('va-zone-details').dataset.event||v&&!Object.hasOwn(fieldZones,v))return;e.zone=v||null;render()}
 for(let b of $('va-zone-details').querySelectorAll('[data-zone]'))b.onclick=()=>assignLastZone(b.dataset.zone);
 $('va-zone-clear').onclick=()=>assignLastZone(null);
 
