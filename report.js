@@ -2,10 +2,10 @@
 const REPORT_REF='https://www.rugbymogliano.it/soladria-serie-a-elite-7-giornata-mogliano-veneto-rugby-vs-sitav-rugby-lyons-29-13/';
 const REPORT_BLANK='[da completare]';
 const REPORT_PEOPLE=['homeCoach','awayCoach','referee','aa1','aa2','fourth','tmo','potm'];
-function personFields(k,label){return [[k+'Name',label+' · Nome'],[k+'Surname',label+' · Cognome']]}
+function personFields(k,label){return [[k,label,'person']]}
 function reportPerson(meta,key,warn=null){
  let name=reportClean(meta[key+'Name']),surname=reportClean(meta[key+'Surname']),legacy=reportClean(meta[key]);
- if(!name&&!surname&&legacy)return legacy;
+ if(!name&&!surname&&legacy){if(warn&&legacy.split(/\s+/).length<2&&!/da (?:verificare|confermare)/i.test(legacy))warn('Verifica nome e cognome: '+key+'.');return legacy;}
  if(/^(?:da confermare|da verificare)$/i.test(name)&&!surname)return name;
  if(/^(?:da confermare|da verificare)$/i.test(surname)&&!name)return surname;
  if(!name&&!surname)return REPORT_BLANK;
@@ -15,9 +15,13 @@ function reportPerson(meta,key,warn=null){
 
 function reportClean(v,multiline=false){let s=String(v??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();return multiline?s:s.replace(/\s+/g,' ')}
 function reportClub(i,a){return club(i,a)[1]==='MOG'?'Mogliano Veneto Rugby':club(i,a)[0]}
-function reportDefaults(a){
+function reportDefaults(a,overrides={}){
  let d=typeof a.date==='string'&&/^\d{4}-\d{2}-\d{2}/.test(a.date)?a.date.slice(0,10):'';
- return {city:'',stadium:'',date:d,competition:a.league==='elite'?'Serie A Elite':'Serie B',round:'',homeName:reportClub(0,a),awayName:reportClub(1,a),homeCoach:'',awayCoach:'',homeCaptain:'',awayCaptain:'',referee:'',aa1:'',aa2:'',fourth:'',tmo:'',notes:'',homePoints:'',awayPoints:'',potm:'',potmTeam:'',footer:'Ufficio Stampa Mogliano Veneto Rugby',kicksComplete:false,...Object.fromEntries(REPORT_PEOPLE.flatMap(k=>[[k+'Name',''],[k+'Surname','']])),...(a.reportMeta||{})}
+ let result={city:'',stadium:'',date:d,competition:a.league==='elite'?'Serie A Elite':'Serie B',round:'',homeName:reportClub(0,a),awayName:reportClub(1,a),homeCoach:'',awayCoach:'',homeCaptain:'',awayCaptain:'',referee:'',aa1:'',aa2:'',fourth:'',tmo:'',notes:'',homePoints:'',awayPoints:'',potm:'',potmTeam:'',footer:'Ufficio Stampa Mogliano Veneto Rugby',kicksComplete:false,...Object.fromEntries(REPORT_PEOPLE.flatMap(k=>[[k+'Name',''],[k+'Surname','']])),...(a.reportMeta||{}),...overrides};
+ let code=club(0,a)[1],venue=window.RMC_REPORT_CATALOG?.venues?.[code];
+ if(result.venueHome&&result.venueHome!==code){result.city=venue?.city||'';result.stadium=venue?.stadium||'';result.venueHome=code;result.venueSource='auto'}
+ else if(result.venueSource!=='manual'&&!reportClean(result.city)&&!reportClean(result.stadium)&&venue){result.city=venue.city;result.stadium=venue.stadium;result.venueSource='auto';result.venueHome=code}
+ return result;
 }
 function reportValue(v){return reportClean(v)||REPORT_BLANK}
 function reportDate(v){
@@ -88,7 +92,7 @@ function buildMatchReport(a,overrides={}){
  let markers=h=>rows.filter(r=>r.half===h).map(r=>r.min+' '+r.label+' ('+r.score+')').join('; ')||'nessuna segnatura registrata';
  let other=rows.filter(r=>![1,2].includes(r.half)).map(r=>r.min+' '+r.label+' ('+r.score+')').join('; ');
  let lines=[
-  reportValue(meta.city)+' - Stadio "'+reportValue(meta.stadium)+'" – '+reportDate(meta.date),
+  reportValue(meta.city)+' - '+(/^(?:stadio|campo|impianti|rugby arena)\b/i.test(reportClean(meta.stadium))?reportValue(meta.stadium):'Stadio "'+reportValue(meta.stadium)+'"')+' – '+reportDate(meta.date),
   reportValue(meta.competition).toUpperCase()+', '+reportRound(meta.round),
   home+' vs '+away+' '+totals.join('-')+' ('+ht.join('-')+')',
   'Marcatori: p.t. '+markers(1)+'\ns.t. '+markers(2)+(other?'\nPeriodo da verificare: '+other:'')
@@ -113,22 +117,48 @@ function buildMatchReport(a,overrides={}){
  return {text:lines.join('\n\n'),warnings:[...warnings],score:totals,halfTime:ht}
 }
 const reportFieldConfig=[
- ['Dati gara',[['city','Località'],['stadium','Stadio'],['date','Data effettiva','date'],['competition','Campionato'],['round','Giornata (es. 7)'],['homeName','Squadra casa'],['awayName','Squadra ospite']]],
+ ['Dati gara',[['venue','Località · stadio','venue'],['date','Data effettiva','date'],['competition','Campionato'],['round','Giornata (es. 7)'],['homeName','Squadra casa'],['awayName','Squadra ospite']]],
  ['Formazioni e direzione gara',[...personFields('homeCoach','Allenatore casa'),...personFields('awayCoach','Allenatore ospite'),['homeCaptain','Capitano casa (numero)','number'],['awayCaptain','Capitano ospite (numero)','number'],...personFields('referee','Arbitro effettivo'),...personFields('aa1','AA1 effettivo'),...personFields('aa2','AA2 effettivo'),...personFields('fourth','Quarto uomo'),...personFields('tmo','TMO')]],
  ['Note, classifica e premi',[['notes','Meteo, terreno, spettatori / note','textarea'],['homePoints','Punti classifica casa'],['awayPoints','Punti classifica ospite'],...personFields('potm','Player of the Match'),['potmTeam','Squadra del POTM'],['footer','Firma / ufficio stampa']]]
 ];
-function reportControl(key,label,type,value,change){
+function reportSearchKey(s){return reportClean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,' ').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim()}
+function reportPersonInput(meta,key){let parts=[reportClean(meta[key+'Name']),reportClean(meta[key+'Surname'])].filter(Boolean).join(' ');return parts||reportClean(meta[key])}
+const REPORT_RECENT_KEY='rmc-report-recent-v1';
+function reportRecent(){try{let v=JSON.parse(localStorage.getItem(REPORT_RECENT_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch(_){return {}}}
+function reportRemember(key,n){n=reportClean(n);if(n.length>100||n.split(/\s+/).length<2||/da (?:verificare|confermare|completare)/i.test(n))return;let recent=reportRecent(),arr=Array.isArray(recent[key])?recent[key]:[];recent[key]=[n,...arr.filter(x=>typeof x==='string'&&reportSearchKey(x)!==reportSearchKey(n))].slice(0,20);try{localStorage.setItem(REPORT_RECENT_KEY,JSON.stringify(recent))}catch(_){}}
+function reportPersonRole(key){return key==='aa1'||key==='aa2'?'assistant':key}
+function reportOfficials(key,a){let role=reportPersonRole(key),cat=window.RMC_REPORT_CATALOG?.officials||{},league=cat[a.league]||{},recent=reportRecent(),r=Array.isArray(recent[role])?recent[role]:[];let names=league[role]||[];
+ // Reserve an open search list for roles not given in match programs. The names are
+ // suggestions, never an assignment: especially fourth official and Serie B assistants/TMO.
+ if(role==='fourth'||(!names.length&&['assistant','tmo'].includes(role)))names=[...Object.values(cat).flatMap(x=>[...(x.referee||[]),...(x.assistant||[]),...(x.tmo||[])])];
+ let out=[],seen=new Set();for(let x of [...r,...names])if(typeof x==='string'&&x.trim()&&!seen.has(reportSearchKey(x))){seen.add(reportSearchKey(x));out.push(x)}return out}
+function reportAutocomplete(label,value,pool,change,options={}){
+ let wrap=D(null,'report-field report-autocomplete'+(options.full?' report-full':'')),lab=E('label',label,'report-label'),row=D(null,'report-search-row'),input=E('input'),drop=B('⌄',()=>{if(!menu.hidden){menu.hidden=true;return}show(true)},'report-search-toggle');input.type='text';input.value=value||'';input.placeholder=options.placeholder||'Cerca o scrivi';input.setAttribute('aria-label',label);input.autocomplete='off';input.autocapitalize='words';drop.setAttribute('aria-label','Mostra suggerimenti per '+label);let menu=D(null,'report-suggestions');menu.hidden=true;wrap.append(lab,row);row.append(input,drop);wrap.append(menu);
+ function show(all=false){let q=all?'':reportSearchKey(input.value),tokens=q.split(' ').filter(Boolean),optionsList=pool().filter(x=>tokens.every(t=>reportSearchKey(x.text).includes(t)));menu.replaceChildren();if(!optionsList.length){menu.append(D('Nessuna corrispondenza. Puoi digitare liberamente.','report-no-match'));menu.hidden=false;return}
+  for(let entry of optionsList.slice(0,12)){let b=B('',()=>{input.value=entry.text;change(entry.text,entry);options.remember?.(entry.text);menu.hidden=true;input.blur()},'report-suggestion');b.append(E('strong',entry.text));if(entry.sub)b.append(E('small',entry.sub));menu.append(b)}if(optionsList.length>12)menu.append(D('Digita altre lettere per restringere l’elenco.','report-no-match'));menu.hidden=false
+ }
+ input.oninput=()=>{change(input.value,null);show()};input.onfocus=()=>show(!input.value);input.onchange=()=>options.remember?.(input.value);wrap.addEventListener('focusout',()=>{setTimeout(()=>{if(!wrap.contains(document.activeElement))menu.hidden=true},0)});
+ return {wrap,input,show};
+}
+function reportPersonControl(key,label,meta,a,change){let role=reportPersonRole(key);let c=reportAutocomplete(label,reportPersonInput(meta,key),()=>reportOfficials(key,a).map(text=>({text,sub:role==='fourth'||a.league==='cad'&&['assistant','tmo'].includes(role)?'Rubrica generale · verifica ruolo effettivo':''})),(value)=>{change(key,value);change(key+'Name','');change(key+'Surname','')},{placeholder:'Nome e cognome',full:true,remember:v=>reportRemember(role,v)});return c.wrap}
+function reportVenueLabel(v){return [reportClean(v?.city),reportClean(v?.stadium)].filter(Boolean).join(' · ')}
+function reportHomeVenue(a){let code=club(0,a)[1];return window.RMC_REPORT_CATALOG?.venues?.[code]||null}
+function reportVenueControl(meta,a,change){let home=reportHomeVenue(a),homeCode=club(0,a)[1],all=window.RMC_REPORT_CATALOG?.venues||{},list=()=>{let entries=Object.entries(all).map(([code,v])=>({text:reportVenueLabel(v),code,v,sub:code===homeCode?'Campo abituale della squadra di casa':code}));return entries.sort((x,y)=>Number(y.code===homeCode)-Number(x.code===homeCode)||x.text.localeCompare(y.text,'it'))};
+ function applyVenue(text,entry){let city='',stadium='',source='manual';if(entry){city=entry.v.city;stadium=entry.v.stadium;source=entry.code===homeCode?'auto':'manual'}else{let p=String(text).split(/\s+[·–—-]\s+/);city=reportClean(p.shift());stadium=reportClean(p.join(' – '));}change('city',city);change('stadium',stadium);change('venueSource',source);change('venueHome',homeCode)}
+ let c=reportAutocomplete('Località · stadio',[meta.city,meta.stadium].some(Boolean)?`${meta.city||''} · ${meta.stadium||''}`:'',list,applyVenue,{placeholder:'Località · Stadio',full:true});let info=D(home?'Campo abituale proposto; puoi correggerlo o scegliere un altro impianto.':'Inserisci località e stadio separati da « · ».','report-venue-hint');c.wrap.append(info);if(home){let b=B('Usa campo di casa',()=>{let entry={code:homeCode,v:home,text:reportVenueLabel(home)};c.input.value=entry.text;applyVenue(entry.text,entry);},'report-venue-reset');c.wrap.append(b)}return c.wrap
+}
+
+function reportControl(key,label,type,value,change,meta,a){
+ if(type==='person')return reportPersonControl(key,label,meta,a,change);if(type==='venue')return reportVenueControl(meta,a,change);
  let wrap=E('label');wrap.className='report-field';let l=E('span',label),input=type==='textarea'?E('textarea'):E('input');
  if(type&&type!=='textarea')input.type=type;if(type==='number'){input.min=1;input.max=99;input.step=1}if(type==='textarea')input.rows=3;
  input.value=value??'';input.setAttribute('aria-label',label);input.oninput=()=>change(key,input.value);wrap.append(l,input);return wrap
 }
 function appendPrematchReportFields(host,d){
- let details=E('details');details.className='report-prematch';details.append(E('summary','Dati effettivi tabellino · facoltativi'),D('Puoi inserire o correggere i nominativi reali sul posto. Nessuna designazione viene presunta.','muted'));
- const defaults={...reportDefaults(d),...(d.reportMetaUpdates||{})};
- for(let [key,label] of [['city','Località'],['stadium','Stadio'],['round','Giornata'],...personFields('referee','Arbitro effettivo'),...personFields('aa1','AA1 effettivo'),...personFields('aa2','AA2 effettivo'),...personFields('fourth','Quarto uomo'),...personFields('tmo','TMO')]){
-  details.append(reportControl(key,label,null,defaults[key],(k,v)=>{(d.reportMetaUpdates??={})[k]=v}))
- }
- host.append(details)
+ let details=E('details');details.className='report-prematch';details.append(E('summary','Dati effettivi tabellino · facoltativi'),D('Campo di casa suggerito automaticamente. Cerca o digita gli ufficiali effettivi: nessuna designazione viene attribuita automaticamente.','muted'));
+ let defaults=reportDefaults(d,d.reportMetaUpdates||{}),grid=D(null,'report-grid report-prematch-grid');let change=(k,v)=>{(d.reportMetaUpdates??={})[k]=v;defaults[k]=v};
+ for(let [key,label,type] of [['venue','Località · stadio','venue'],['round','Giornata'],...personFields('referee','Arbitro effettivo'),...personFields('aa1','AA1 effettivo'),...personFields('aa2','AA2 effettivo'),...personFields('fourth','Quarto uomo'),...personFields('tmo','TMO')])grid.append(reportControl(key,label,type,defaults[key],change,defaults,d));
+ details.append(grid);host.append(details)
 }
 function openMatchReport(a,host){
  if(!host.hidden){host.hidden=true;return}
@@ -151,7 +181,7 @@ function openMatchReport(a,host){
  for(let [section,fields] of reportFieldConfig){
   let group=E('details');group.className='report-group';group.open=section==='Dati gara';group.append(E('summary',section));
   let grid=D(null,'report-grid');
-  for(let [key,label,type] of fields)grid.append(reportControl(key,label,type,meta[key],(k,v)=>{meta[k]=v;dirty=true;metaDirty=true;feedback.textContent='Dati modificati: rigenera il testo per includerli.'}));
+  for(let [key,label,type] of fields)grid.append(reportControl(key,label,type,meta[key],(k,v)=>{meta[k]=v;dirty=true;metaDirty=true;feedback.textContent='Dati modificati: rigenera il testo per includerli.'},meta,a));
   if(section==='Note, classifica e premi'){
    let label=E('label');label.className='report-check';let input=E('input');input.type='checkbox';input.checked=!!meta.kicksComplete;input.onchange=()=>{meta.kicksComplete=input.checked;dirty=true;metaDirty=true;feedback.textContent='Verifica calciatori aggiornata: rigenera il testo.'};label.append(input,E('span','Confermo che tutti i calci piazzati riusciti e sbagliati sono stati registrati (gli errori sono piazzati).'));grid.append(label)
   }
